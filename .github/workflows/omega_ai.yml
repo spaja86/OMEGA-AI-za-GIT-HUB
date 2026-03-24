@@ -1,0 +1,62 @@
+name: OMEGA AI – Repository Improvement
+
+on:
+  schedule:
+    # Run every Monday at 06:00 UTC
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run (analyze only, no commits)"
+        required: false
+        default: "true"
+        type: boolean
+      cycles:
+        description: "Maximum improvement cycles"
+        required: false
+        default: "5"
+        type: string
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  improve:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install OMEGA AI
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+
+      - name: Run OMEGA AI
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          DRY_RUN_FLAG=""
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            DRY_RUN_FLAG="--dry-run"
+          fi
+          omega-ai run \
+            --repo "$GITHUB_REPOSITORY" \
+            --cycles "${{ inputs.cycles || '5' }}" \
+            $DRY_RUN_FLAG
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: omega-ai-report
+          path: omega_reports/
+          if-no-files-found: ignore
